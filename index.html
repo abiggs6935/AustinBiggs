@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Codex Studio — Mock Product Website</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="logo">Codex Studio</div>
+      <nav>
+        <a href="#features">Features</a>
+        <a href="#showcase">Showcase</a>
+        <a href="#pricing">Pricing</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+      <button id="themeToggle" class="ghost-btn" aria-label="Toggle theme">🌙</button>
+    </header>
+
+    <main>
+      <section class="hero" id="top">
+        <p class="badge">AI-Assisted Web Experiences</p>
+        <h1>Build polished products from a single prompt.</h1>
+        <p class="subtitle">
+          This mock site demonstrates the type of responsive layouts, interactions, and visual
+          polish Codex can scaffold quickly.
+        </p>
+        <div class="hero-actions">
+          <button class="primary-btn">Start Free</button>
+          <button class="ghost-btn">Watch Demo</button>
+        </div>
+      </section>
+
+      <section id="features" class="panel">
+        <h2>What this mock includes</h2>
+        <div class="grid">
+          <article>
+            <h3>Responsive Layout</h3>
+            <p>Adaptive sections that feel native on mobile, tablet, and desktop.</p>
+          </article>
+          <article>
+            <h3>Interactive UI</h3>
+            <p>Theme switching, animated counters, and accordion FAQs using vanilla JavaScript.</p>
+          </article>
+          <article>
+            <h3>Conversion Flow</h3>
+            <p>Hero messaging, social proof, pricing cards, and clear calls to action.</p>
+          </article>
+        </div>
+      </section>
+
+      <section id="showcase" class="panel spotlight">
+        <h2>Live metric preview</h2>
+        <div class="stats">
+          <div>
+            <p class="stat" data-target="45">0</p>
+            <span>Minutes to first prototype</span>
+          </div>
+          <div>
+            <p class="stat" data-target="92">0</p>
+            <span>Accessibility score target</span>
+          </div>
+          <div>
+            <p class="stat" data-target="140">0</p>
+            <span>Reusable components</span>
+          </div>
+        </div>
+      </section>
+
+      <section id="pricing" class="panel">
+        <div class="pricing-head">
+          <h2>Simple pricing mock</h2>
+          <label class="switch">
+            <input type="checkbox" id="billingToggle" />
+            <span>Annual billing (save 20%)</span>
+          </label>
+        </div>
+        <div class="pricing-grid">
+          <article class="price-card">
+            <h3>Starter</h3>
+            <p class="price" data-monthly="19" data-annual="15">$19<span>/mo</span></p>
+            <ul>
+              <li>1 project</li>
+              <li>Basic components</li>
+              <li>Email support</li>
+            </ul>
+          </article>
+          <article class="price-card featured">
+            <h3>Growth</h3>
+            <p class="price" data-monthly="49" data-annual="39">$49<span>/mo</span></p>
+            <ul>
+              <li>10 projects</li>
+              <li>Advanced templates</li>
+              <li>Priority support</li>
+            </ul>
+          </article>
+          <article class="price-card">
+            <h3>Scale</h3>
+            <p class="price" data-monthly="99" data-annual="79">$99<span>/mo</span></p>
+            <ul>
+              <li>Unlimited projects</li>
+              <li>Design system export</li>
+              <li>Dedicated success manager</li>
+            </ul>
+          </article>
+        </div>
+      </section>
+
+      <section id="faq" class="panel">
+        <h2>FAQ</h2>
+        <div class="faq-item">
+          <button class="faq-q">Is this a real product?</button>
+          <p class="faq-a">No—this is a mock marketing site built to demonstrate front-end output.</p>
+        </div>
+        <div class="faq-item">
+          <button class="faq-q">Could this be turned into a real app?</button>
+          <p class="faq-a">Absolutely. This structure can be connected to APIs, auth, and a backend.</p>
+        </div>
+        <div class="faq-item">
+          <button class="faq-q">Can Codex customize brand styles?</button>
+          <p class="faq-a">Yes, including typography, color systems, tone, and custom component logic.</p>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <p>Built as a mock website demo • 2026</p>
+    </footer>
+
+    <script src="script.js"></script>
+  </body>
+</html>
