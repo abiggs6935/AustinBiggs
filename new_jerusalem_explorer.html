@@ -1,0 +1,545 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>New Jerusalem Explorer</title>
+  <style>
+    :root {
+      --bg: #07080f;
+      --panel: rgba(8, 12, 28, 0.82);
+      --gold: #ffdd7a;
+      --ink: #ebf2ff;
+      --accent: #8ed4ff;
+    }
+
+    html,
+    body {
+      margin: 0;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 20% 20%, #20253d, var(--bg));
+      color: var(--ink);
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+    }
+
+    #app {
+      position: fixed;
+      inset: 0;
+    }
+
+    #hud,
+    #verse-panel,
+    #scale-badge {
+      position: fixed;
+      z-index: 10;
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
+    }
+
+    #hud {
+      left: 16px;
+      top: 16px;
+      width: min(380px, calc(100vw - 32px));
+      background: var(--panel);
+      border-radius: 12px;
+      padding: 12px 14px;
+      line-height: 1.35;
+      font-size: 14px;
+    }
+
+    #hud h1 {
+      margin: 0 0 6px;
+      font-size: 16px;
+      color: var(--gold);
+      font-weight: 700;
+      letter-spacing: 0.01em;
+    }
+
+    #hud p {
+      margin: 6px 0;
+      opacity: 0.95;
+    }
+
+    #verse-panel {
+      right: 16px;
+      bottom: 16px;
+      width: min(460px, calc(100vw - 32px));
+      max-height: 42vh;
+      overflow: auto;
+      border-radius: 12px;
+      background: rgba(8, 14, 38, 0.9);
+      padding: 12px 14px;
+      display: none;
+    }
+
+    #verse-panel.visible {
+      display: block;
+    }
+
+    #verse-panel h2 {
+      margin: 0 0 8px;
+      color: var(--accent);
+      font-size: 15px;
+    }
+
+    #verse-panel blockquote {
+      margin: 0;
+      padding-left: 12px;
+      border-left: 3px solid rgba(142, 212, 255, 0.5);
+      color: #eef7ff;
+      font-size: 14px;
+      line-height: 1.45;
+    }
+
+    #scale-badge {
+      right: 16px;
+      top: 16px;
+      border-radius: 999px;
+      padding: 8px 12px;
+      background: rgba(20, 24, 52, 0.85);
+      font-size: 12px;
+      color: #dce9ff;
+      letter-spacing: 0.02em;
+    }
+
+    #tooltip {
+      position: fixed;
+      pointer-events: none;
+      z-index: 12;
+      transform: translate(12px, 12px);
+      background: rgba(4, 8, 20, 0.88);
+      color: #e4eeff;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 8px;
+      font-size: 12px;
+      padding: 6px 8px;
+      opacity: 0;
+      transition: opacity 120ms ease;
+      max-width: 260px;
+    }
+
+    #tooltip.visible {
+      opacity: 1;
+    }
+
+    .kbd {
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-bottom-width: 2px;
+      border-radius: 6px;
+      padding: 1px 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      background: rgba(255, 255, 255, 0.05);
+      white-space: nowrap;
+    }
+
+    a {
+      color: var(--accent);
+    }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <div id="hud">
+    <h1>New Jerusalem Explorer</h1>
+    <p>
+      <strong>Scale:</strong> 12,000 stadia ≈ 1,400 miles per side (Revelation 21:16). This model uses an
+      in-scene side length of <strong>140 units</strong>, where <strong>1 unit ≈ 10 miles</strong>.
+    </p>
+    <p>
+      <strong>Controls:</strong> <span class="kbd">W A S D</span> move,
+      <span class="kbd">Space</span>/<span class="kbd">Shift</span> rise/fall,
+      <span class="kbd">Mouse</span> look around,
+      <span class="kbd">Click object</span> read verse,
+      <span class="kbd">Esc</span> unlock pointer.
+    </p>
+  </div>
+  <div id="scale-badge">Procedural scene • Revelation 21–22 motifs</div>
+  <div id="verse-panel" aria-live="polite">
+    <h2 id="verse-title">Verse</h2>
+    <blockquote id="verse-text"></blockquote>
+  </div>
+  <div id="tooltip"></div>
+
+  <script type="module">
+    import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js';
+    import { PointerLockControls } from 'https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/controls/PointerLockControls.js';
+
+    const app = document.getElementById('app');
+    const versePanel = document.getElementById('verse-panel');
+    const verseTitle = document.getElementById('verse-title');
+    const verseText = document.getElementById('verse-text');
+    const tooltip = document.getElementById('tooltip');
+
+    const SCALE_UNITS_PER_MILE = 0.1;
+    const CITY_SIDE_MILES = 1400;
+    const CITY_SIDE = CITY_SIDE_MILES * SCALE_UNITS_PER_MILE;
+    const HALF_CITY = CITY_SIDE / 2;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x070a16);
+    scene.fog = new THREE.FogExp2(0x0b1330, 0.003);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    app.appendChild(renderer.domElement);
+
+    const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 1500);
+    camera.position.set(0, 18, 120);
+
+    const controls = new PointerLockControls(camera, document.body);
+    document.body.addEventListener('click', () => {
+      if (!controls.isLocked) controls.lock();
+    });
+
+    const hemi = new THREE.HemisphereLight(0x9bc8ff, 0x101329, 0.95);
+    scene.add(hemi);
+
+    const sun = new THREE.DirectionalLight(0xffffff, 1.2);
+    sun.position.set(80, 120, 40);
+    scene.add(sun);
+
+    const throneGlow = new THREE.PointLight(0xc7efff, 2.4, 260, 2);
+    throneGlow.position.set(0, 24, 0);
+    scene.add(throneGlow);
+
+    const stars = new THREE.BufferGeometry();
+    const starCount = 2500;
+    const starPos = new Float32Array(starCount * 3);
+    for (let i = 0; i < starCount; i++) {
+      const r = 500 + Math.random() * 450;
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.acos(2 * Math.random() - 1);
+      starPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+      starPos[i * 3 + 1] = r * Math.cos(phi);
+      starPos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+    }
+    stars.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+    const starMat = new THREE.PointsMaterial({ color: 0xcde6ff, size: 1.2, sizeAttenuation: true });
+    scene.add(new THREE.Points(stars, starMat));
+
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(1500, 1500),
+      new THREE.MeshStandardMaterial({
+        color: 0x303048,
+        metalness: 0.1,
+        roughness: 0.95,
+        emissive: 0x070a12,
+      })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -0.2;
+    scene.add(ground);
+
+    const taggedObjects = [];
+    const verses = {
+      city: {
+        title: 'Revelation 21:16',
+        text:
+          'The city lies foursquare ... its length and width and height are equal. He measured the city with his rod, 12,000 stadia.',
+      },
+      jasperWall: {
+        title: 'Revelation 21:18',
+        text: 'The wall was built of jasper, while the city was pure gold, like clear glass.',
+      },
+      gates: {
+        title: 'Revelation 21:21',
+        text: 'And the twelve gates were twelve pearls, each of the gates made of a single pearl.',
+      },
+      foundations: {
+        title: 'Revelation 21:19-20',
+        text:
+          'The foundations of the wall were adorned with every kind of jewel: jasper, sapphire, agate, emerald... and amethyst.',
+      },
+      river: {
+        title: 'Revelation 22:1',
+        text:
+          'Then the angel showed me the river of the water of life, bright as crystal, flowing from the throne of God and of the Lamb.',
+      },
+      tree: {
+        title: 'Revelation 22:2',
+        text:
+          'Also, on either side of the river, the tree of life with its twelve kinds of fruit, yielding its fruit each month.',
+      },
+    };
+
+    function makeLuminousMaterial(base, emissive, metalness = 0.7, roughness = 0.25) {
+      return new THREE.MeshStandardMaterial({
+        color: base,
+        emissive,
+        emissiveIntensity: 0.35,
+        metalness,
+        roughness,
+        transparent: true,
+        opacity: 0.97,
+      });
+    }
+
+    const cityGroup = new THREE.Group();
+    scene.add(cityGroup);
+
+    const goldCity = new THREE.Mesh(
+      new THREE.BoxGeometry(CITY_SIDE, CITY_SIDE, CITY_SIDE),
+      makeLuminousMaterial(0xffdc7a, 0x53390d, 0.88, 0.2)
+    );
+    goldCity.position.y = HALF_CITY;
+    goldCity.userData = { verseKey: 'city', hover: 'Pure gold city (Rev 21:18)' };
+    cityGroup.add(goldCity);
+    taggedObjects.push(goldCity);
+
+    const wallThickness = 3;
+    const wallHeight = CITY_SIDE * 0.28;
+    const wallMat = makeLuminousMaterial(0x8bd2cd, 0x123536, 0.6, 0.35);
+
+    function addWall(x, z, sx, sz) {
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(sx, wallHeight, sz), wallMat);
+      wall.position.set(x, wallHeight / 2, z);
+      wall.userData = { verseKey: 'jasperWall', hover: 'Jasper wall (Rev 21:18)' };
+      cityGroup.add(wall);
+      taggedObjects.push(wall);
+    }
+
+    addWall(0, HALF_CITY + wallThickness / 2, CITY_SIDE + wallThickness * 2, wallThickness);
+    addWall(0, -HALF_CITY - wallThickness / 2, CITY_SIDE + wallThickness * 2, wallThickness);
+    addWall(HALF_CITY + wallThickness / 2, 0, wallThickness, CITY_SIDE + wallThickness * 2);
+    addWall(-HALF_CITY - wallThickness / 2, 0, wallThickness, CITY_SIDE + wallThickness * 2);
+
+    const gateMat = makeLuminousMaterial(0xfaf6ef, 0x6e6a60, 0.35, 0.15);
+    const gateRadius = 2.5;
+    const gatePositions = [];
+    const step = CITY_SIDE / 4;
+    for (let i = -1; i <= 1; i++) {
+      gatePositions.push([i * step, HALF_CITY + wallThickness / 2]);
+      gatePositions.push([i * step, -HALF_CITY - wallThickness / 2]);
+      gatePositions.push([HALF_CITY + wallThickness / 2, i * step]);
+      gatePositions.push([-HALF_CITY - wallThickness / 2, i * step]);
+    }
+
+    gatePositions.forEach(([x, z], idx) => {
+      const gate = new THREE.Mesh(new THREE.SphereGeometry(gateRadius, 24, 16), gateMat);
+      gate.scale.set(1, 1.4, 0.42);
+      gate.position.set(x, gateRadius + 4, z);
+      gate.rotation.y = idx;
+      gate.userData = { verseKey: 'gates', hover: `Pearl gate ${idx + 1} (Rev 21:21)` };
+      cityGroup.add(gate);
+      taggedObjects.push(gate);
+    });
+
+    const gemColors = [
+      0x5cd2ff, 0x2a56c6, 0x78e0d9, 0x3bc86f, 0xff8f6b, 0xbf4bff,
+      0xf3df65, 0xf39bd8, 0x67c4ff, 0x8af06d, 0xffd48a, 0xc88fff,
+    ];
+    const foundationMat = gemColors.map((c) => makeLuminousMaterial(c, c, 0.55, 0.3));
+
+    for (let i = 0; i < 12; i++) {
+      const w = CITY_SIDE / 6;
+      const f = new THREE.Mesh(new THREE.BoxGeometry(w, 1.2, wallThickness * 1.3), foundationMat[i]);
+      const t = i / 12;
+      const side = Math.floor(t * 4);
+      const local = ((t * 4) % 1 - 0.5) * CITY_SIDE;
+      if (side === 0) f.position.set(local, 0.8, HALF_CITY + wallThickness);
+      if (side === 1) f.position.set(HALF_CITY + wallThickness, 0.8, -local);
+      if (side === 2) f.position.set(-local, 0.8, -HALF_CITY - wallThickness);
+      if (side === 3) {
+        f.position.set(-HALF_CITY - wallThickness, 0.8, local);
+        f.rotation.y = Math.PI / 2;
+      }
+      if (side === 0 || side === 2) f.rotation.y = 0;
+      if (side === 1 || side === 3) f.rotation.y = Math.PI / 2;
+      f.userData = { verseKey: 'foundations', hover: `Foundation stone ${i + 1} (Rev 21:19-20)` };
+      cityGroup.add(f);
+      taggedObjects.push(f);
+    }
+
+    const throne = new THREE.Mesh(
+      new THREE.CylinderGeometry(5, 7.5, 5.2, 10),
+      makeLuminousMaterial(0xe9f7ff, 0x78bddf, 0.3, 0.08)
+    );
+    throne.position.set(0, 14, 0);
+    cityGroup.add(throne);
+
+    const riverPath = [];
+    const riverLength = 130;
+    for (let i = 0; i <= riverLength; i++) {
+      const z = -HALF_CITY + (i / riverLength) * CITY_SIDE;
+      const x = Math.sin(i * 0.16) * 6;
+      riverPath.push(new THREE.Vector3(x, 1.1, z));
+    }
+
+    const riverCurve = new THREE.CatmullRomCurve3(riverPath);
+    const riverGeo = new THREE.TubeGeometry(riverCurve, 320, 1.25, 12, false);
+    const riverMat = new THREE.MeshPhysicalMaterial({
+      color: 0x8be8ff,
+      emissive: 0x2b7ea8,
+      emissiveIntensity: 0.35,
+      metalness: 0.02,
+      roughness: 0.1,
+      transmission: 0.85,
+      transparent: true,
+      opacity: 0.88,
+      clearcoat: 0.65,
+      ior: 1.25,
+    });
+    const river = new THREE.Mesh(riverGeo, riverMat);
+    river.userData = { verseKey: 'river', hover: 'River of the water of life (Rev 22:1)' };
+    cityGroup.add(river);
+    taggedObjects.push(river);
+
+    const treeGroup = new THREE.Group();
+    cityGroup.add(treeGroup);
+
+    function addTree(x, z, seed = 0) {
+      const trunk = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.55, 0.9, 7, 10),
+        new THREE.MeshStandardMaterial({ color: 0x7e5a2f, roughness: 0.8, metalness: 0.1 })
+      );
+      trunk.position.set(x, 4, z);
+
+      const canopy = new THREE.Mesh(
+        new THREE.SphereGeometry(2.8, 16, 12),
+        new THREE.MeshStandardMaterial({ color: 0x7dcf73, emissive: 0x1f4f29, emissiveIntensity: 0.22 })
+      );
+      canopy.position.set(x, 8.6, z);
+
+      const fruit = [];
+      for (let m = 0; m < 12; m++) {
+        const a = ((Math.PI * 2) / 12) * m + seed;
+        const f = new THREE.Mesh(
+          new THREE.SphereGeometry(0.26, 10, 8),
+          new THREE.MeshStandardMaterial({ color: 0xffcb59, emissive: 0x8a5a00, emissiveIntensity: 0.3 })
+        );
+        f.position.set(x + Math.cos(a) * 2.2, 8 + Math.sin(m + seed) * 0.5, z + Math.sin(a) * 2.2);
+        fruit.push(f);
+        treeGroup.add(f);
+      }
+
+      const treeTag = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.9, 0.9, 7.2, 8),
+        new THREE.MeshBasicMaterial({ visible: false })
+      );
+      treeTag.position.set(x, 4, z);
+      treeTag.userData = { verseKey: 'tree', hover: 'Tree of life with 12 fruits (Rev 22:2)', fruit };
+      treeGroup.add(trunk, canopy, treeTag);
+      taggedObjects.push(treeTag);
+    }
+
+    for (let i = -5; i <= 5; i++) {
+      const z = -HALF_CITY + 8 + (i + 5) * (CITY_SIDE - 16) / 10;
+      addTree(7.5 + Math.sin(i * 0.8) * 2, z, i * 0.7);
+      addTree(-7.5 + Math.cos(i * 0.8) * 2, z, i * 1.1);
+    }
+
+    const clock = new THREE.Clock();
+    const velocity = new THREE.Vector3();
+    const direction = new THREE.Vector3();
+    const keys = new Set();
+    const raycaster = new THREE.Raycaster();
+    const mouse = new THREE.Vector2();
+    let hovered = null;
+
+    function showVerse(key) {
+      const verse = verses[key];
+      if (!verse) return;
+      verseTitle.textContent = verse.title;
+      verseText.textContent = verse.text;
+      versePanel.classList.add('visible');
+    }
+
+    function hideTooltip() {
+      tooltip.classList.remove('visible');
+      hovered = null;
+    }
+
+    window.addEventListener('keydown', (e) => {
+      keys.add(e.code);
+      if (e.code === 'KeyH') versePanel.classList.toggle('visible');
+    });
+
+    window.addEventListener('keyup', (e) => keys.delete(e.code));
+
+    window.addEventListener('mousemove', (e) => {
+      mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+      mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      tooltip.style.left = `${e.clientX}px`;
+      tooltip.style.top = `${e.clientY}px`;
+    });
+
+    window.addEventListener('click', () => {
+      if (!controls.isLocked || !hovered) return;
+      showVerse(hovered.userData.verseKey);
+    });
+
+    function movement(delta) {
+      const speed = 35;
+      direction.set(0, 0, 0);
+      if (keys.has('KeyW')) direction.z -= 1;
+      if (keys.has('KeyS')) direction.z += 1;
+      if (keys.has('KeyA')) direction.x -= 1;
+      if (keys.has('KeyD')) direction.x += 1;
+      if (keys.has('Space')) direction.y += 1;
+      if (keys.has('ShiftLeft') || keys.has('ShiftRight')) direction.y -= 1;
+      if (direction.lengthSq() > 0) direction.normalize();
+
+      velocity.lerp(direction.multiplyScalar(speed), 0.16);
+      controls.moveRight(velocity.x * delta);
+      controls.moveForward(velocity.z * delta);
+      camera.position.y += velocity.y * delta;
+
+      camera.position.x = THREE.MathUtils.clamp(camera.position.x, -220, 220);
+      camera.position.y = THREE.MathUtils.clamp(camera.position.y, 2, 220);
+      camera.position.z = THREE.MathUtils.clamp(camera.position.z, -220, 220);
+    }
+
+    function updateRaycast() {
+      raycaster.setFromCamera(mouse, camera);
+      const hits = raycaster.intersectObjects(taggedObjects, false);
+      if (hits.length > 0) {
+        hovered = hits[0].object;
+        tooltip.textContent = hovered.userData.hover || 'Object';
+        tooltip.classList.add('visible');
+      } else {
+        hideTooltip();
+      }
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const t = clock.getElapsedTime();
+      const delta = clock.getDelta();
+
+      movement(delta);
+      updateRaycast();
+
+      river.material.emissiveIntensity = 0.28 + Math.sin(t * 2.4) * 0.1;
+      throne.position.y = 14 + Math.sin(t * 1.8) * 0.25;
+      throne.rotation.y += delta * 0.42;
+
+      treeGroup.children.forEach((obj, i) => {
+        if (obj.geometry?.type === 'SphereGeometry' && obj.scale.x < 1) return;
+        if (obj.userData?.fruit) {
+          obj.userData.fruit.forEach((f, idx) => {
+            const monthPulse = Math.sin(t * 0.55 + idx * 0.4);
+            f.scale.setScalar(0.85 + (monthPulse + 1) * 0.15);
+          });
+        }
+      });
+
+      renderer.render(scene, camera);
+    }
+
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    showVerse('city');
+  </script>
+</body>
+</html>
